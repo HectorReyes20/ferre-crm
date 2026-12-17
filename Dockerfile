@@ -5,7 +5,7 @@ ENV DEBIAN_FRONTEND=noninteractive
 ENV COMPOSER_ALLOW_SUPERUSER=1
 ENV PORT=10000
 
-# 1. Dependencias del sistema requeridas por extensiones PHP, DomPDF, SQLite y Node.js 20
+# 1. Dependencias del sistema requeridas por extensiones PHP, DomPDF, SQLite y Node.js 22
 RUN apt-get update && apt-get install -y --no-install-recommends \
     ca-certificates \
     curl \
@@ -37,8 +37,8 @@ RUN docker-php-ext-configure gd --with-freetype --with-jpeg --with-webp \
 # 3. Instalar Composer desde la imagen oficial
 COPY --from=composer:2 /usr/bin/composer /usr/bin/composer
 
-# 4. Instalar Node.js 20 LTS para compilar assets de Vite/Tailwind
-RUN curl -fsSL https://deb.nodesource.com/setup_20.x | bash - \
+# 4. Instalar Node.js 22 LTS para compilar assets de Vite/Tailwind
+RUN curl -fsSL https://deb.nodesource.com/setup_22.x | bash - \
     && apt-get install -y --no-install-recommends nodejs \
     && rm -rf /var/lib/apt/lists/*
 

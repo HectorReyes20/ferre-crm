@@ -101,14 +101,14 @@ Versiones verificadas directamente en [composer.json](composer.json), `composer.
 | Categoría | Tecnología | Versión |
 |---|---|---|
 | **Backend** | PHP · Laravel Framework | PHP `8.4` (`^8.3` en Composer; `8.4.0` local) · `laravel/framework v13.38.0` |
-| **Frontend** | Livewire (SFC) · Alpine.js · Vite · Tailwind CSS | `livewire/livewire v4.4.8` · `livewire/blaze v1.0.19` · `vite 8.3.5` · `tailwindcss 4.3.3` |
+| **Frontend** | Livewire (SFC) · Alpine.js · Vite · Tailwind CSS | `livewire/livewire v4.4.8` · `livewire/blaze v1.0.19` · `vite 8.4.4` · `tailwindcss 4.3.5` |
 | **Componentes UI** | Flux UI | `livewire/flux v2.21.0` |
-| **Base de datos** | SQLite | SQLite (archivo local en dev; Persistent Disk `/var/data/database.sqlite` en producción) |
+| **Base de datos** | SQLite | SQLite con `journal_mode=WAL`, `busy_timeout=5000` y `synchronous=NORMAL` (local en dev; Persistent Disk `/var/data/database.sqlite` en producción) |
 | **Autenticación** | Laravel Fortify | `laravel/fortify v1.41.0` (Login, Registro, Recuperación y Confirmación de contraseña) |
 | **Generación PDF** | Laravel DomPDF | `barryvdh/laravel-dompdf v3.1.2` (`dompdf/dompdf v3.1.6`) |
 | **Correo electrónico** | Brevo (SMTP) | Integración SMTP nativa de Laravel (`smtp-relay.brevo.com:587`) |
-| **Infraestructura** | Docker · Render | Imagen `php:8.4-cli` + Node.js 20 LTS ([Dockerfile](Dockerfile), [entrypoint.sh](docker/entrypoint.sh)) |
-| **Testing y calidad** | PHPUnit · Laravel Pint · Larastan (PHPStan) | `phpunit/phpunit 13.4.3` · `laravel/pint v1.32.1` (`pint.json`) · `larastan/larastan v3.13.1` (`phpstan.neon` nivel 7) |
+| **Infraestructura** | Docker · Render | Imagen `php:8.4-cli` + Node.js 22 LTS ([Dockerfile](Dockerfile), [entrypoint.sh](docker/entrypoint.sh)) |
+| **Testing y calidad** | Pest · PHPUnit · Laravel Pint · Larastan (PHPStan) | `pestphp/pest v5.3.3` · `phpunit/phpunit 13.4.3` · `laravel/pint v1.32.1` (`pint.json`) · `larastan/larastan v3.13.1` (`phpstan.neon` nivel 7) |
 
 ---
 
@@ -140,47 +140,64 @@ flowchart LR
 ### Requisitos previos
 - PHP `8.3` o `8.4` con extensiones `pdo_sqlite`, `mbstring`, `zip`, `gd`, `bcmath` (y `intl` opcional para importe en letras en PDF).
 - Composer 2.
-- Node.js 20 LTS y npm.
+- Node.js `20.19+` o `22 LTS` y npm (recomendado Node.js 22 LTS).
 
 ### Pasos (Windows PowerShell)
 
 1. **Clonar el repositorio:**
    ```powershell
-   git clone https://github.com/HectorReyes20/mini-crm.git
-   cd mini-crm
+   git clone https://github.com/HectorReyes20/ferre-crm.git
+   cd ferre-crm
    ```
 
-2. **Instalar dependencias de backend y frontend:**
+2. **Instalar dependencias:**
    ```powershell
    composer install
    npm install
    ```
 
-3. **Copiar variables de entorno y generar `APP_KEY`:**
+3. **Configurar el entorno:**
    ```powershell
    Copy-Item .env.example .env
    php artisan key:generate
    ```
 
-4. **Crear el archivo de base de datos SQLite (si no existe):**
+4. **Crear SQLite si no existe:**
    ```powershell
-   if (-not (Test-Path database\database.sqlite)) { New-Item -ItemType File -Path database\database.sqlite | Out-Null }
+   if (-not (Test-Path database\database.sqlite)) {
+       New-Item -ItemType File -Path database\database.sqlite | Out-Null
+   }
    ```
 
-5. **Ejecutar migraciones y cargar datos de demostración:**
+5. **Ejecutar migraciones:**
    ```powershell
-   php artisan migrate:fresh --seed
+   php artisan migrate
    ```
-   > **Advertencia:** `php artisan migrate:fresh --seed` elimina todas las tablas y datos existentes antes de recrearlos. Úsalo únicamente en desarrollo o entornos de demostración, nunca en producción.
 
-6. **Crear enlace simbólico de almacenamiento, compilar assets e iniciar el servidor:**
+6. **(Opcional, solo desarrollo local) Cargar datos de demostración:**
+   ```powershell
+   php artisan db:seed
+   ```
+   > **Advertencia:** Si necesitas reiniciar una base de datos vacía **exclusivamente en desarrollo**, puedes ejecutar `php artisan migrate:fresh --seed`. Ese comando **elimina todas las tablas y datos existentes** antes de recrearlos. **Nunca** ejecutes `migrate:fresh` ni seeders de demostración en producción.
+
+7. **Crear el enlace simbólico de almacenamiento:**
    ```powershell
    php artisan storage:link
+   ```
+
+8. **Compilar assets de frontend:**
+   ```powershell
    npm run build
+   ```
+
+9. **Iniciar el servidor de desarrollo:**
+   ```powershell
    php artisan serve
    ```
 
-La aplicación quedará disponible en `http://127.0.0.1:8000`. Para desarrollo con recarga en vivo de estilos, ejecuta `npm run dev` en una terminal adicional.
+La aplicación quedará disponible en `http://127.0.0.1:8000`. Para desarrollo con recarga en vivo de estilos, ejecuta `npm run dev` en una segunda terminal.
+
+> **Diferencia entre entorno local y producción:** En local se utilizan `.env`, `APP_ENV=local`, `APP_DEBUG=true`, `database/database.sqlite` y opcionalmente datos de prueba (`DatabaseSeeder`). En producción (Render + Docker) las variables se inyectan desde el panel de Render (`APP_ENV=production`, `APP_DEBUG=false`, `DB_DATABASE=/var/data/database.sqlite`), los assets se compilan durante el `docker build`, el contenedor ejecuta únicamente `php artisan migrate --force` al arrancar y **no se ejecutan seeders de demostración**.
 
 ---
 
@@ -227,12 +244,21 @@ LOG_CHANNEL=stack
 LOG_LEVEL=debug
 ```
 
-### 2. Base de datos SQLite
+### 2. Base de datos SQLite y almacenamiento público
 ```dotenv
 DB_CONNECTION=sqlite
 # En local usa por defecto database/database.sqlite
 # En producción (Render Persistent Disk):
 # DB_DATABASE=/var/data/database.sqlite
+
+# Opcionales (valores predeterminados en config/database.php):
+# DB_JOURNAL_MODE=WAL
+# DB_BUSY_TIMEOUT=5000
+# DB_SYNCHRONOUS=NORMAL
+
+# Opcional para personalizar la ruta del disco público:
+# En producción usa por defecto /var/data/public; en local usa storage/app/public
+# FILESYSTEM_PUBLIC_ROOT=/var/data/public
 ```
 
 ### 3. Sesiones, caché y colas
@@ -247,18 +273,18 @@ QUEUE_CONNECTION=database
 ### 4. Correo electrónico mediante Brevo SMTP
 ```dotenv
 MAIL_MAILER=smtp
+MAIL_SCHEME=smtp
 MAIL_HOST=smtp-relay.brevo.com
 MAIL_PORT=587
 MAIL_USERNAME=tu-login-smtp-de-brevo
 MAIL_PASSWORD=tu-smtp-key-de-brevo
-MAIL_ENCRYPTION=tls
 MAIL_FROM_ADDRESS=remitente-verificado@tu-dominio.com
 MAIL_FROM_NAME="Ferre-CRM"
 ```
 
 | Variable | Descripción |
 |---|---|
-| `MAIL_HOST` / `MAIL_PORT` / `MAIL_ENCRYPTION` | Servidor SMTP de Brevo (`smtp-relay.brevo.com`), puerto `587` y encriptación `tls`. |
+| `MAIL_SCHEME` / `MAIL_HOST` / `MAIL_PORT` | Esquema SMTP (`smtp` para STARTTLS en puerto `587`, o `smtps` en puerto `465`) definido en [config/mail.php](config/mail.php) hacia `smtp-relay.brevo.com`. |
 | `MAIL_USERNAME` | **Login SMTP** proporcionado por Brevo en *SMTP & API → SMTP* (ej. `usuario@smtp-brevo.com`). |
 | `MAIL_PASSWORD` | **SMTP Key** generada en Brevo (*SMTP & API → SMTP*). **No** es la contraseña de inicio de sesión de tu cuenta de Brevo ni una API Key HTTP genérica. |
 | `MAIL_FROM_ADDRESS` | Dirección de **remitente verificado** (o dominio autenticado con SPF/DKIM) en tu cuenta de Brevo. |
@@ -301,7 +327,7 @@ Medidas implementadas y verificadas en el código base:
 
 ## Testing
 
-La suite de pruebas está implementada en **PHPUnit** (`phpunit/phpunit 13.4.3`, clases `Tests\TestCase` en `tests/Feature/`) usando base de datos SQLite en memoria (`RefreshDatabase`) y mailer `array` definidos en [phpunit.xml](phpunit.xml).
+La suite de pruebas se ejecuta mediante **Pest** (`pestphp/pest v5.3.3`) sobre **PHPUnit** (`phpunit/phpunit 13.4.3`, clases `Tests\TestCase` en `tests/Feature/` y `tests/Unit/`) usando base de datos SQLite en memoria (`RefreshDatabase`) y mailer `array` definidos en [phpunit.xml](phpunit.xml).
 
 ### Comandos
 ```powershell
@@ -315,13 +341,10 @@ php artisan test tests/Feature/MiniCrmTest.php
 php artisan test tests/Feature/Auth/PasswordResetTest.php
 ```
 
-> **Nota sobre PHP 8.4.0 local:** PHPUnit `13.4.3` exige PHP `>= 8.4.1` al invocar su binario CLI. Si tu entorno local utiliza PHP `8.4.0`, actualiza a PHP `8.4.1+` para ejecutar `php artisan test` directamente.
-
 ### Último resultado verificado
-Correspondiente a la última ejecución documentada sobre `tests/Feature/` (no representa una garantía permanente ante cambios futuros):
-- **25 pruebas aprobadas** (`AuthenticationTest`, `RegistrationTest`, `PasswordResetTest`, `DashboardTest` y `MiniCrmTest`).
-- **0 pruebas fallidas.**
-- **1 prueba omitida** (`test_users_with_two_factor_enabled_are_redirected_to_two_factor_challenge`, porque 2FA está desactivado en Fortify).
+Correspondiente a la última ejecución documentada de `php artisan test` (no representa una garantía permanente ante cambios futuros):
+- **40 pruebas ejecutadas:** **39 aprobadas** (`155 assertions`), **0 fallidas**.
+- **1 prueba omitida** (`test_users_with_two_factor_enabled_are_redirected_to_two_factor_challenge`, porque 2FA está desactivado en Fortify) y **1 prueba marcada como risky** perteneciente al starter kit base.
 
 ---
 
@@ -329,48 +352,49 @@ Correspondiente a la última ejecución documentada sobre `tests/Feature/` (no r
 
 El proyecto está **preparado para despliegue** en Render utilizando runtime **Docker** mediante tres archivos dedicados:
 
-- [Dockerfile](Dockerfile): construye una imagen basada en `php:8.4-cli`, instala extensiones PHP (`pdo`, `pdo_sqlite`, `mbstring`, `zip`, `gd`, `intl`, `bcmath`), Composer 2 y Node.js 20, ejecuta `composer install --no-dev --optimize-autoloader`, compila los assets con `npm ci && npm run build` y elimina `node_modules` y restos de desarrollo (`public/hot`).
-- [docker/entrypoint.sh](docker/entrypoint.sh): valida el directorio y archivo SQLite sin sobrescribir datos existentes, crea el enlace `public/storage`, ejecuta `php artisan migrate --force` e inicia Laravel en el puerto dinámico de Render (`php artisan serve --host=0.0.0.0 --port="${PORT:-10000}"`).
-- [.dockerignore](.dockerignore): evita incluir `.env`, `vendor`, `node_modules`, `database/database.sqlite` y logs locales en el contexto de construcción.
+- [Dockerfile](Dockerfile): construye una imagen basada en `php:8.4-cli`, instala extensiones PHP (`pdo`, `pdo_sqlite`, `mbstring`, `zip`, `gd`, `intl`, `bcmath`), Composer 2 y **Node.js 22 LTS**, ejecuta `composer install --no-dev --optimize-autoloader`, compila los assets con `npm ci && npm run build` y elimina `node_modules` y restos de desarrollo (`public/hot`).
+- [docker/entrypoint.sh](docker/entrypoint.sh): valida el directorio y archivo SQLite (`/var/data/database.sqlite`) sin sobrescribir datos existentes, prepara y verifica permisos sobre `/var/data/public`, asegura el enlace simbólico `public/storage -> /var/data/public`, ejecuta `php artisan migrate --force` e inicia Laravel en el puerto dinámico de Render (`php artisan serve --host=0.0.0.0 --port="${PORT:-10000}"`).
+- [.dockerignore](.dockerignore): evita incluir `.env`, `vendor`, `node_modules`, `database/database.sqlite`, `docs/` y logs locales en el contexto de construcción.
 
 ### Pasos generales en Render
 1. Crear un nuevo **Web Service** en Render conectado al repositorio de GitHub y seleccionar el entorno **Docker**.
 2. Configurar **Health Check Path** en `/up` (endpoint de salud configurado en [bootstrap/app.php](bootstrap/app.php)).
 3. Adjuntar un **Persistent Disk** montado en `/var/data` (ver sección siguiente).
-4. Cargar las variables de entorno de producción en el panel de Render (`APP_ENV=production`, `APP_DEBUG=false`, `APP_KEY`, `APP_URL`, `LOG_CHANNEL=stderr`, `DB_CONNECTION=sqlite`, `DB_DATABASE=/var/data/database.sqlite`, `SESSION_SECURE_COOKIE=true` y las variables `MAIL_*` de Brevo).
-5. Desplegar el servicio y verificar en los logs de Render la creación/verificación de `/var/data/database.sqlite` y la ejecución de migraciones.
+4. Cargar las variables de entorno de producción en el panel de Render (`APP_ENV=production`, `APP_DEBUG=false`, `APP_KEY`, `APP_URL`, `APP_LOCALE=es`, `APP_TIMEZONE=America/Lima`, `LOG_CHANNEL=stderr`, `DB_CONNECTION=sqlite`, `DB_DATABASE=/var/data/database.sqlite`, `SESSION_SECURE_COOKIE=true` y las variables `MAIL_*` de Brevo; opcionalmente `FILESYSTEM_PUBLIC_ROOT` si deseas personalizar la ruta pública).
+5. Desplegar el servicio y verificar en los logs de Render la verificación de `/var/data/database.sqlite`, la conexión `public/storage -> /var/data/public` y la ejecución de migraciones.
 
 ---
 
 ## Persistencia de datos en producción
 
 - El sistema de archivos de los contenedores en Render es **efímero**: cualquier archivo fuera de un disco montado se pierde en cada reinicio o redeploy.
-- Para conservar la base de datos SQLite en producción es obligatorio adjuntar un **Persistent Disk** en Render *(disponible únicamente en planes de pago, no en el plan Free)*:
+- Para conservar la base de datos SQLite y los archivos públicos en producción es obligatorio adjuntar un **Persistent Disk** en Render *(disponible únicamente en planes de pago, no en el plan Free)*:
   - **Mount Path:** `/var/data`
-  - **Archivo de base de datos:** `/var/data/database.sqlite`
+  - **Base de datos SQLite:** `/var/data/database.sqlite`
+  - **Archivos públicos y logotipos de empresa:** `/var/data/public` (enlazado automáticamente mediante `public/storage`)
   - **Variables requeridas:**
     ```dotenv
     DB_CONNECTION=sqlite
     DB_DATABASE=/var/data/database.sqlite
     ```
+  - **Variable opcional de almacenamiento público:** `FILESYSTEM_PUBLIC_ROOT` (si no se define, [config/filesystems.php](config/filesystems.php) usa `/var/data/public` automáticamente cuando `APP_ENV=production` y `storage/app/public` en desarrollo local).
+- **Configuración de concurrencia de SQLite ([`config/database.php`](config/database.php)):** utiliza por defecto `journal_mode=WAL`, `busy_timeout=5000` (5000 ms) y `synchronous=NORMAL`. WAL permite que las lecturas convivan con una escritura, mientras que `busy_timeout` establece el tiempo de espera ante bloqueos. Estos parámetros son configurables mediante `DB_JOURNAL_MODE`, `DB_BUSY_TIMEOUT` y `DB_SYNCHRONOUS`.
 - **Instancia única:** SQLite sobre Persistent Disk requiere ejecutar exactamente **1 instancia** del servicio web.
-- **Logotipos de empresa:** los logotipos subidos desde `/settings/company` actualmente se guardan en `storage/app/public/logos` dentro del contenedor (almacenamiento efímero) y no cuentan todavía con persistencia independiente entre despliegues.
-- **Estado actual:** el repositorio está preparado y configurado para desplegarse en Render, pero no se encuentra desplegado públicamente de forma automática.
+- **Estado actual:** el repositorio está preparado y validado con Docker localmente, pero no se encuentra desplegado públicamente de forma automática.
 
 ---
 
 ## Limitaciones conocidas
 
 1. **Concurrencia y escalado de SQLite:** SQLite es adecuado para una ferretería con una sola instancia web; escenarios con alta concurrencia de escritura o múltiples réplicas horizontales requerirán migrar a PostgreSQL o MySQL.
-2. **Dependencia del Persistent Disk en Render:** sin un Persistent Disk (plan de pago en Render), los datos de SQLite se perderán al redesplegar el contenedor.
-3. **Persistencia pendiente de archivos subidos:** los logotipos cargados en `/settings/company` se almacenan en el disco local del contenedor y se pierden tras un redeploy hasta redirigir el disco `public` a `/var/data` o a un servicio de almacenamiento de objetos (S3/R2).
-4. **Extensión PHP `intl` para importe en letras en PDF:** la conversión del total a texto en español (`NumberFormatter`) se muestra automáticamente cuando `ext-intl` está instalada (incluida en el `Dockerfile` de producción) y se omite sin error cuando no está disponible en entornos locales.
-5. **Numeración total de páginas en DomPDF:** el pie del PDF muestra `Página N` usando CSS `counter(page)` sin habilitar scripts embebidos (`isPhpEnabled`), por lo que no muestra el total (`de M`) por seguridad.
-6. **Autenticación de dos factores (2FA) y verificación de email:** desactivadas intencionalmente en [config/fortify.php](config/fortify.php).
+2. **Dependencia del Persistent Disk en Render:** sin un Persistent Disk (plan de pago en Render) montado en `/var/data`, tanto la base de datos SQLite como los logotipos en `/var/data/public` se perderían al redesplegar el contenedor.
+3. **Extensión PHP `intl` para importe en letras en PDF:** la conversión del total a texto en español (`NumberFormatter`) se muestra automáticamente cuando `ext-intl` está instalada (incluida en el `Dockerfile` de producción) y se omite sin error cuando no está disponible en entornos locales.
+4. **Numeración total de páginas en DomPDF:** el pie del PDF muestra `Página N` usando CSS `counter(page)` sin habilitar scripts embebidos (`isPhpEnabled`), por lo que no muestra el total (`de M`) por seguridad.
+5. **Autenticación de dos factores (2FA) y verificación de email:** desactivadas intencionalmente en [config/fortify.php](config/fortify.php).
 
 ---
 
 ## Autor y contacto
 
 - **GitHub:** [https://github.com/HectorReyes20](https://github.com/HectorReyes20)
-- **Portafolio:** [https://hectorreyes-dev.vercel.app](https://hectorreyes-dev.vercel.app)
+- **Portafolio:** [https://www.reyesfatama.me](https://www.reyesfatama.me)

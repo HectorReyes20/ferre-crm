@@ -41,5 +41,6 @@ public/storage
 # Cachés de pruebas y documentación no necesaria en runtime
 .phpunit.result.cache
 tests
+docs/
 DOCUMENTACION_TECNICA.md
 README.md
