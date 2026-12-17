@@ -1,0 +1,45 @@
+# Control de versiones y metadatos
+.git
+.github
+.gitignore
+.gitattributes
+.editorconfig
+
+# Entornos locales y secretos (nunca incluir en la imagen)
+.env
+.env.*
+!.env.example
+
+# Dependencias que se instalan limpiamente durante docker build
+node_modules
+vendor
+
+# Base de datos SQLite local (en producción se usa Persistent Disk /var/data/database.sqlite)
+database/database.sqlite
+database/*.sqlite
+database/*.sqlite-journal
+database/*.sqlite-wal
+database/*.sqlite-shm
+
+# Logs, cachés y artefactos temporales locales
+storage/logs/*
+!storage/logs/.gitignore
+storage/framework/cache/data/*
+storage/framework/sessions/*
+storage/framework/views/*
+storage/framework/testing/*
+storage/app/public/logos/*
+bootstrap/cache/*.php
+!bootstrap/cache/.gitignore
+
+# Archivos de desarrollo Vite HMR y compilaciones locales previas
+public/hot
+public/fonts-manifest.dev.json
+public/build
+public/storage
+
+# Cachés de pruebas y documentación no necesaria en runtime
+.phpunit.result.cache
+tests
+DOCUMENTACION_TECNICA.md
+README.md

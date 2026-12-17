@@ -1,0 +1,210 @@
+@import 'tailwindcss';
+@import '../../vendor/livewire/flux/dist/flux.css';
+
+@source '../views';
+@source '../../vendor/laravel/framework/src/Illuminate/Pagination/resources/views/*.blade.php';
+@source '../../vendor/livewire/flux-pro/stubs/**/*.blade.php';
+@source '../../vendor/livewire/flux/stubs/**/*.blade.php';
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme {
+    --font-sans: 'Instrument Sans', ui-sans-serif, system-ui, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji', 'Segoe UI Symbol', 'Noto Color Emoji';
+
+    --color-zinc-50: #fafafa;
+    --color-zinc-100: #f4f4f5;
+    --color-zinc-200: #e4e4e7;
+    --color-zinc-300: #d4d4d8;
+    --color-zinc-400: #a1a1aa;
+    --color-zinc-500: #71717a;
+    --color-zinc-600: #52525b;
+    --color-zinc-700: #3f3f46;
+    --color-zinc-800: #27272a;
+    --color-zinc-900: #18181b;
+    --color-zinc-950: #09090b;
+
+    --color-accent: var(--color-indigo-600);
+    --color-accent-content: var(--color-indigo-600);
+    --color-accent-foreground: var(--color-white);
+
+    --ease-out-strong: cubic-bezier(0.23, 1, 0.32, 1);
+    --ease-in-out-strong: cubic-bezier(0.77, 0, 0.175, 1);
+}
+
+@layer theme {
+    .dark {
+        --color-accent: var(--color-indigo-500);
+        --color-accent-content: var(--color-indigo-400);
+        --color-accent-foreground: var(--color-white);
+    }
+}
+
+@layer base {
+    *,
+    ::after,
+    ::before,
+    ::backdrop,
+    ::file-selector-button {
+        border-color: var(--color-zinc-200, currentColor);
+    }
+
+    ::selection {
+        background-color: color-mix(in oklab, var(--color-indigo-500) 22%, transparent);
+        color: inherit;
+    }
+
+    html,
+    body {
+        max-width: 100%;
+        overflow-x: clip;
+    }
+
+    html {
+        font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+        -webkit-font-smoothing: antialiased;
+        -moz-osx-font-smoothing: grayscale;
+    }
+
+    /* Responsive sidebar & off-canvas drawer architecture (inside @layer base so !important overrides @layer utilities z-20!) */
+    @media (min-width: 1024px) {
+        [data-flux-sidebar]:not([data-flux-sidebar-on-mobile]) {
+            position: sticky !important;
+            top: 0 !important;
+            height: 100dvh !important;
+            min-height: 100dvh !important;
+            max-height: 100dvh !important;
+            width: 16rem !important;
+            flex-shrink: 0;
+            overflow-y: auto;
+        }
+    }
+
+    @media (max-width: 1023.98px) {
+        [data-flux-sidebar] {
+            position: fixed !important;
+            inset-block: 0 !important;
+            inset-inline-start: 0 !important;
+            z-index: 50 !important;
+            width: min(17.5rem, calc(100vw - 3rem)) !important;
+            height: 100dvh !important;
+            min-height: 100dvh !important;
+            max-height: 100dvh !important;
+            overflow-y: auto;
+        }
+
+        [data-flux-sidebar][data-flux-sidebar-collapsed-mobile],
+        [data-flux-sidebar][data-flux-sidebar-cloak] {
+            translate: -100% 0 !important;
+            pointer-events: none;
+        }
+
+        [data-flux-sidebar-backdrop] {
+            z-index: 40 !important;
+            background-color: rgb(9 9 11 / 0.45) !important;
+            backdrop-filter: blur(1.5px);
+        }
+    }
+    /* Native select single-line truncation, clean chevron spacing & Chromium picker-icon suppression */
+    select[data-flux-select-native] {
+        display: inline-block !important;
+        vertical-align: middle;
+        width: 100%;
+        max-width: 100%;
+        appearance: none !important;
+        -webkit-appearance: none !important;
+        padding-inline-end: 2.5rem !important;
+        overflow: clip !important;
+        overflow-clip-margin: content-box;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+
+    select[data-flux-select-native]::picker-icon {
+        display: none !important;
+    }
+}
+
+[data-flux-modal] > dialog::backdrop {
+    background-color: rgb(9 9 11 / 0.45);
+    backdrop-filter: blur(2px);
+}
+
+/* WCAG 2.2 AA contrast enhancement for Flux sidebar group headings & keyboard focus rings */
+[data-flux-sidebar-group] > div:first-child {
+    color: var(--color-zinc-600);
+}
+
+.dark [data-flux-sidebar-group] > div:first-child {
+    color: var(--color-zinc-400);
+}
+
+a:focus-visible,
+button:focus-visible,
+[data-flux-sidebar-item]:focus-visible {
+    outline: 2px solid var(--color-indigo-500);
+    outline-offset: 2px;
+}
+
+/* Form field rhythm and accessible focus rings */
+[data-flux-field]:not(ui-radio, ui-checkbox) {
+    @apply grid gap-1.5;
+}
+
+[data-flux-label] {
+    @apply !mb-0 text-xs font-semibold tracking-tight text-zinc-700 dark:text-zinc-300 !leading-tight;
+}
+
+input:focus[data-flux-control],
+textarea:focus[data-flux-control],
+select:focus[data-flux-control] {
+    @apply outline-hidden ring-2 ring-indigo-500/80 ring-offset-1 ring-offset-white dark:ring-indigo-400/80 dark:ring-offset-zinc-900;
+}
+
+/* Tactile button press feedback (Emil Kowalski design engineering) */
+[data-flux-button] {
+    transition:
+        transform 150ms var(--ease-out-strong),
+        background-color 150ms var(--ease-out-strong),
+        border-color 150ms var(--ease-out-strong),
+        box-shadow 150ms var(--ease-out-strong);
+}
+
+[data-flux-button]:not(:disabled):active {
+    transform: scale(0.98);
+}
+
+/* Mobile & coarse pointer touch targets (>= 44px) */
+@media (max-width: 639px), (pointer: coarse) {
+    [data-flux-button] {
+        min-height: 2.75rem;
+    }
+
+    input[data-flux-control],
+    select[data-flux-control] {
+        min-height: 2.75rem;
+        font-size: 1rem;
+    }
+}
+
+/* Smooth hover states gated for pointer devices */
+@media (hover: hover) and (pointer: fine) {
+    .ferre-row-hover {
+        transition: background-color 150ms var(--ease-out-strong);
+    }
+}
+
+/* Reduced motion compliance */
+@media (prefers-reduced-motion: reduce) {
+    *,
+    ::before,
+    ::after {
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 0.01ms !important;
+        scroll-behavior: auto !important;
+    }
+
+    [data-flux-button]:not(:disabled):active {
+        transform: none;
+    }
+}
