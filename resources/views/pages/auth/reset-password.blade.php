@@ -91,7 +91,8 @@
                         required
                         autofocus
                         autocomplete="new-password"
-                        placeholder="Mínimo 8 caracteres"
+                        placeholder="Mínimo 12 caracteres"
+                        aria-describedby="reset-password-requirements"
                         passwordrules="{{ \Illuminate\Validation\Rules\Password::defaults()->toPasswordRulesString() }}"
                         class="block h-11 w-full rounded-xl border border-white/10 bg-[#0D1015] ps-10 pe-11 text-sm text-[#F5F5F5] placeholder-[#9299A3]/60 transition-colors duration-150 hover:border-white/20 focus:border-[#75CEC5] focus:outline-none focus:ring-2 focus:ring-[#75CEC5]/30"
                     />
@@ -113,6 +114,9 @@
                         </svg>
                     </button>
                 </div>
+                <p id="reset-password-requirements" class="text-[11px] leading-relaxed text-[#9299A3]">
+                    Usa al menos 12 caracteres con mayúsculas, minúsculas, números, símbolos y una contraseña no comprometida.
+                </p>
                 @error('password')
                     <p class="text-xs font-medium text-rose-400">{{ $message }}</p>
                 @enderror
