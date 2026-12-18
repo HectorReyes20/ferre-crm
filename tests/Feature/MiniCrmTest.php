@@ -8,6 +8,8 @@ use App\Models\Product;
 use App\Models\User;
 use Database\Seeders\DatabaseSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Storage;
 use Livewire\Livewire;
 use Tests\TestCase;
 
@@ -363,7 +365,7 @@ class MiniCrmTest extends TestCase
 
     public function test_user_can_update_company_name_ruc_and_logo_in_settings(): void
     {
-        \Illuminate\Support\Facades\Storage::fake('public');
+        Storage::fake('public');
 
         $user = User::factory()->create([
             'name' => 'Usuario Demo',
@@ -376,7 +378,7 @@ class MiniCrmTest extends TestCase
         $this->assertSame('Ferre-CRM', $user->companyDisplayName());
         $this->assertSame('FC', $user->companyInitials());
 
-        $fakeLogo = \Illuminate\Http\UploadedFile::fake()->image('logo-ferreteria.png', 200, 200);
+        $fakeLogo = UploadedFile::fake()->image('logo-ferreteria.png', 200, 200);
 
         Livewire::test('pages::settings.company')
             ->set('company_name', 'Ferretería Demo')
@@ -391,7 +393,7 @@ class MiniCrmTest extends TestCase
         $this->assertSame('DEMO-RUC-002', $user->company_ruc);
         $this->assertSame('FD', $user->companyInitials());
         $this->assertNotNull($user->company_logo_path);
-        \Illuminate\Support\Facades\Storage::disk('public')->assertExists($user->company_logo_path);
+        Storage::disk('public')->assertExists($user->company_logo_path);
 
         // Sidebar on dashboard renders the custom company name and RUC
         $this->get(route('dashboard'))
