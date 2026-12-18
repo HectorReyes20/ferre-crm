@@ -3,6 +3,7 @@
 use App\Models\Client;
 use App\Models\Invoice;
 use App\Models\Product;
+use App\Models\User;
 use Flux\Flux;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\Auth;
@@ -232,7 +233,8 @@ new #[Title('Nueva venta / factura')] class extends Component
                 $amountPaid = $total;
             }
 
-            $maxUserId = (int) $user->invoices()->lockForUpdate()->max('id');
+            User::query()->whereKey($user->id)->lockForUpdate()->first();
+            $maxUserId = (int) $user->invoices()->max('id');
             $number = 'FAC-'.str_pad((string) ($maxUserId + 1), 4, '0', STR_PAD_LEFT);
 
             /** @var Invoice $invoice */

@@ -15,8 +15,10 @@ chmod -R 775 storage bootstrap/cache
 # 2. Garantizar que no exista archivo public/hot en producción
 rm -f public/hot
 
-# 3. Persistencia segura de SQLite (nunca sobrescribe ni elimina una base de datos existente)
-if [ "${DB_CONNECTION:-sqlite}" = "sqlite" ]; then
+# 3. Verificación de base de datos según DB_CONNECTION (SQLite o PostgreSQL)
+DB_DRIVER="${DB_CONNECTION:-sqlite}"
+
+if [ "$DB_DRIVER" = "sqlite" ]; then
     DB_PATH="${DB_DATABASE:-/var/data/database.sqlite}"
     DB_DIR="$(dirname "$DB_PATH")"
 
@@ -40,21 +42,56 @@ if [ "${DB_CONNECTION:-sqlite}" = "sqlite" ]; then
         exit 1
     fi
 
-    echo "SQLite persistente verificado en: $DB_PATH"
+    echo "SQLite verificado en: $DB_PATH"
+elif [ "$DB_DRIVER" = "pgsql" ]; then
+    MAX_RETRIES="${DB_CONNECT_MAX_RETRIES:-10}"
+    RETRY_DELAY="${DB_CONNECT_RETRY_DELAY:-3}"
+    ATTEMPT=1
+    CONNECTED=0
+
+    echo "PostgreSQL configurado (DB_CONNECTION=pgsql). Verificando conectividad (máximo ${MAX_RETRIES} intentos)..."
+
+    while [ "$ATTEMPT" -le "$MAX_RETRIES" ]; do
+        if php -r '
+            require "/var/www/html/vendor/autoload.php";
+            $app = require "/var/www/html/bootstrap/app.php";
+            $app->make(Illuminate\Contracts\Console\Kernel::class)->bootstrap();
+            Illuminate\Support\Facades\DB::connection("pgsql")->getPdo();
+        ' 2>/tmp/pgsql_connect.err; then
+            CONNECTED=1
+            echo "Conexión a PostgreSQL establecida (intento ${ATTEMPT}/${MAX_RETRIES})."
+            break
+        fi
+
+        LAST_ERR="$(cat /tmp/pgsql_connect.err 2>/dev/null || true)"
+        echo "Intento ${ATTEMPT}/${MAX_RETRIES} fallido conectando a PostgreSQL: ${LAST_ERR}" >&2
+
+        if [ "$ATTEMPT" -lt "$MAX_RETRIES" ]; then
+            sleep "$RETRY_DELAY"
+        fi
+        ATTEMPT=$((ATTEMPT + 1))
+    done
+
+    rm -f /tmp/pgsql_connect.err
+
+    if [ "$CONNECTED" -ne 1 ]; then
+        echo "ERROR: No se pudo establecer conexión con PostgreSQL tras ${MAX_RETRIES} intentos." >&2
+        exit 1
+    fi
+else
+    echo "Motor de base de datos configurado: ${DB_DRIVER}"
 fi
 
-# 4. Preparar almacenamiento público persistente (logotipos de empresa) y enlace simbólico
+# 4. Preparar almacenamiento público y enlace simbólico (sin asumir /var/data en Render Free)
 if [ -n "${FILESYSTEM_PUBLIC_ROOT:-}" ]; then
     PUBLIC_STORAGE_DIR="${FILESYSTEM_PUBLIC_ROOT}"
-elif [ "${APP_ENV:-production}" = "production" ]; then
-    PUBLIC_STORAGE_DIR="/var/data/public"
 else
     PUBLIC_STORAGE_DIR="/var/www/html/storage/app/public"
 fi
 
 if [ ! -d "$PUBLIC_STORAGE_DIR" ]; then
     mkdir -p "$PUBLIC_STORAGE_DIR" || {
-        echo "ERROR: No se pudo crear el directorio público persistente: $PUBLIC_STORAGE_DIR" >&2
+        echo "ERROR: No se pudo crear el directorio de almacenamiento público: $PUBLIC_STORAGE_DIR" >&2
         exit 1
     }
 fi
@@ -79,5 +116,5 @@ fi
 
 echo "Almacenamiento público verificado en: $PUBLIC_STORAGE_DIR"
 
-# 5. Ejecutar migraciones pendientes sobre la base de datos persistente e iniciar Laravel
+# 5. Ejecutar migraciones pendientes e iniciar Laravel en el puerto dinámico de Render
 php artisan migrate --force && exec php artisan serve --host=0.0.0.0 --port="${PORT:-10000}"

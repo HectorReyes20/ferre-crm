@@ -1,13 +1,14 @@
 # Ferre-CRM
 
-Sistema de gestión comercial para ferreterías adaptado al mercado peruano, desarrollado con **Laravel 13**, **Livewire 4** (Single-File Components), **Flux UI 2**, **Tailwind CSS 4**, **SQLite** y **DomPDF**. Centraliza el control de inventario, la facturación interna en Soles Peruanos (`S/`) con IGV del 18 %, el seguimiento de cuentas por cobrar (**fiados** y abonos parciales) y la exportación de comprobantes en PDF.
+Sistema de gestión comercial para ferreterías adaptado al mercado peruano, desarrollado con **Laravel 13**, **Livewire 4** (Single-File Components), **Flux UI 2**, **Tailwind CSS 4**, **SQLite** (desarrollo local), **PostgreSQL / Neon** (producción) y **DomPDF**. Centraliza el control de inventario, la facturación interna en Soles Peruanos (`S/`) con IGV del 18 %, el seguimiento de cuentas por cobrar (**fiados** y abonos parciales) y la exportación de comprobantes en PDF.
 
 ![PHP 8.4](https://img.shields.io/badge/PHP-8.4-777BB4?style=flat-square&logo=php&logoColor=white)
 ![Laravel 13](https://img.shields.io/badge/Laravel-13.38-FF2D20?style=flat-square&logo=laravel&logoColor=white)
 ![Livewire 4](https://img.shields.io/badge/Livewire-4.4-FB70A9?style=flat-square&logo=livewire&logoColor=white)
 ![Tailwind CSS 4](https://img.shields.io/badge/Tailwind_CSS-4.3-06B6D4?style=flat-square&logo=tailwindcss&logoColor=white)
-![SQLite](https://img.shields.io/badge/SQLite-Persistent_Disk-003B57?style=flat-square&logo=sqlite&logoColor=white)
-![Docker](https://img.shields.io/badge/Docker-Render_Ready-2496ED?style=flat-square&logo=docker&logoColor=white)
+![PostgreSQL](https://img.shields.io/badge/PostgreSQL-Neon_Free-4169E1?style=flat-square&logo=postgresql&logoColor=white)
+![SQLite](https://img.shields.io/badge/SQLite-Local_Dev-003B57?style=flat-square&logo=sqlite&logoColor=white)
+![Docker](https://img.shields.io/badge/Docker-Render_Free-2496ED?style=flat-square&logo=docker&logoColor=white)
 
 > Documentación complementaria disponible en [DOCUMENTACION_TECNICA.md](DOCUMENTACION_TECNICA.md).
 
@@ -103,18 +104,18 @@ Versiones verificadas directamente en [composer.json](composer.json), `composer.
 | **Backend** | PHP · Laravel Framework | PHP `8.4` (`^8.3` en Composer; `8.4.0` local) · `laravel/framework v13.38.0` |
 | **Frontend** | Livewire (SFC) · Alpine.js · Vite · Tailwind CSS | `livewire/livewire v4.4.8` · `livewire/blaze v1.0.19` · `vite 8.4.4` · `tailwindcss 4.3.5` |
 | **Componentes UI** | Flux UI | `livewire/flux v2.21.0` |
-| **Base de datos** | SQLite | SQLite con `journal_mode=WAL`, `busy_timeout=5000` y `synchronous=NORMAL` (local en dev; Persistent Disk `/var/data/database.sqlite` en producción) |
+| **Base de datos** | SQLite (local) · PostgreSQL (producción) | Compatibilidad dual: SQLite local (`WAL`, `busy_timeout=5000`, `NORMAL`) y PostgreSQL administrado en Neon Free (`pdo_pgsql`, `sslmode=require`) |
 | **Autenticación** | Laravel Fortify | `laravel/fortify v1.41.0` (Login, Registro, Recuperación y Confirmación de contraseña) |
 | **Generación PDF** | Laravel DomPDF | `barryvdh/laravel-dompdf v3.1.2` (`dompdf/dompdf v3.1.6`) |
 | **Correo electrónico** | Brevo (SMTP) | Integración SMTP nativa de Laravel (`smtp-relay.brevo.com:587`) |
-| **Infraestructura** | Docker · Render | Imagen `php:8.4-cli` + Node.js 22 LTS ([Dockerfile](Dockerfile), [entrypoint.sh](docker/entrypoint.sh)) |
+| **Infraestructura** | Docker · Render Free · Neon Free | Imagen `php:8.4-cli` (`pdo_pgsql` + `pdo_sqlite`) + Node.js 22 LTS ([Dockerfile](Dockerfile), [entrypoint.sh](docker/entrypoint.sh)) |
 | **Testing y calidad** | Pest · PHPUnit · Laravel Pint · Larastan (PHPStan) | `pestphp/pest v5.3.3` · `phpunit/phpunit 13.4.3` · `laravel/pint v1.32.1` (`pint.json`) · `larastan/larastan v3.13.1` (`phpstan.neon` nivel 7) |
 
 ---
 
 ## Arquitectura del sistema
 
-Ferre-CRM opera como un monolito full-stack reactivo sobre Laravel 13. Las vistas de cada módulo son componentes Single-File de Livewire 4 (`resources/views/pages/`) estilizados con Flux UI y Tailwind CSS. Las operaciones de escritura se validan y recalculan en servidor dentro de transacciones SQLite; la generación de comprobantes se delega a `InvoicePdfController` (DomPDF) y el envío de enlaces de recuperación a Brevo vía SMTP.
+Ferre-CRM opera como un monolito full-stack reactivo sobre Laravel 13 con compatibilidad dual de base de datos (**SQLite** en desarrollo local y **PostgreSQL / Neon** en producción). Las vistas de cada módulo son componentes Single-File de Livewire 4 (`resources/views/pages/`) estilizados con Flux UI y Tailwind CSS. Las operaciones de escritura se validan y recalculan en servidor dentro de transacciones SQL (`DB::transaction` + `lockForUpdate`); la generación de comprobantes se delega a `InvoicePdfController` (DomPDF) y el envío de enlaces de recuperación a Brevo vía SMTP.
 
 ```mermaid
 flowchart LR
@@ -122,14 +123,14 @@ flowchart LR
     Laravel["Laravel 13 + Fortify + SecurityHeaders"]
     Livewire["Livewire 4 SFC + Flux UI 2 + Alpine.js"]
     PDF["InvoicePdfController + DomPDF"]
-    SQLite[("SQLite (database.sqlite / /var/data)")]
+    DB[("SQLite (local) / Neon PostgreSQL (prod)")]
     Brevo["Brevo SMTP (Recuperación de contraseña)"]
 
     Browser <-->|"HTTP / HTTPS + Livewire"| Laravel
     Laravel <--> Livewire
     Laravel --> PDF
-    Livewire <-->|"Eloquent + DB::transaction + lockForUpdate"| SQLite
-    PDF -->|"Lectura de factura e ítems"| SQLite
+    Livewire <-->|"Eloquent + DB::transaction + lockForUpdate"| DB
+    PDF -->|"Lectura de factura e ítems"| DB
     Laravel -->|"SMTP TLS :587"| Brevo
 ```
 
@@ -197,7 +198,7 @@ flowchart LR
 
 La aplicación quedará disponible en `http://127.0.0.1:8000`. Para desarrollo con recarga en vivo de estilos, ejecuta `npm run dev` en una segunda terminal.
 
-> **Diferencia entre entorno local y producción:** En local se utilizan `.env`, `APP_ENV=local`, `APP_DEBUG=true`, `database/database.sqlite` y opcionalmente datos de prueba (`DatabaseSeeder`). En producción (Render + Docker) las variables se inyectan desde el panel de Render (`APP_ENV=production`, `APP_DEBUG=false`, `DB_DATABASE=/var/data/database.sqlite`), los assets se compilan durante el `docker build`, el contenedor ejecuta únicamente `php artisan migrate --force` al arrancar y **no se ejecutan seeders de demostración**.
+> **Diferencia entre entorno local y producción:** En local se utilizan `.env`, `APP_ENV=local`, `APP_DEBUG=true`, `DB_CONNECTION=sqlite` (`database/database.sqlite`) y opcionalmente datos de prueba (`DatabaseSeeder`). En producción (Render Free + Neon PostgreSQL) las variables se inyectan desde el panel de Render (`APP_ENV=production`, `APP_DEBUG=false`, `DB_CONNECTION=pgsql` con `DB_URL` o parámetros de Neon + `DB_SSLMODE=require`), los assets se compilan durante el `docker build`, el contenedor ejecuta únicamente `php artisan migrate --force` al arrancar y **no se ejecutan seeders de demostración**.
 
 ---
 
@@ -244,20 +245,39 @@ LOG_CHANNEL=stack
 LOG_LEVEL=debug
 ```
 
-### 2. Base de datos SQLite y almacenamiento público
+### 2. Base de datos (SQLite local / PostgreSQL Neon en producción) y almacenamiento público
+
+**Desarrollo local (SQLite — predeterminado):**
 ```dotenv
 DB_CONNECTION=sqlite
 # En local usa por defecto database/database.sqlite
-# En producción (Render Persistent Disk):
-# DB_DATABASE=/var/data/database.sqlite
-
-# Opcionales (valores predeterminados en config/database.php):
+# Opcionales para SQLite (valores predeterminados en config/database.php):
 # DB_JOURNAL_MODE=WAL
 # DB_BUSY_TIMEOUT=5000
 # DB_SYNCHRONOUS=NORMAL
+```
 
-# Opcional para personalizar la ruta del disco público:
-# En producción usa por defecto /var/data/public; en local usa storage/app/public
+**Producción en Neon PostgreSQL — Opción A (`DB_URL`, recomendada):**
+```dotenv
+DB_CONNECTION=pgsql
+DB_URL=postgresql://usuario:contrasena@ep-ejemplo.region.aws.neon.tech/neondb?sslmode=require
+```
+
+**Producción en Neon PostgreSQL — Opción B (parámetros separados):**
+```dotenv
+DB_CONNECTION=pgsql
+DB_HOST=ep-ejemplo.region.aws.neon.tech
+DB_PORT=5432
+DB_DATABASE=neondb
+DB_USERNAME=usuario
+DB_PASSWORD=contrasena
+DB_SSLMODE=require
+```
+
+**Almacenamiento público (opcional):**
+```dotenv
+# Por defecto usa storage/app/public (funciona en local y en Render Free sin Persistent Disk).
+# Si montas un Persistent Disk en un plan de pago, puedes definir:
 # FILESYSTEM_PUBLIC_ROOT=/var/data/public
 ```
 
@@ -348,46 +368,42 @@ Correspondiente a la última ejecución documentada de `php artisan test` (no re
 
 ---
 
-## Despliegue en producción con Docker y Render
+## Despliegue en producción con Docker, Render Free y Neon PostgreSQL
 
-El proyecto está **preparado para despliegue** en Render utilizando runtime **Docker** mediante tres archivos dedicados:
+El proyecto está **preparado para despliegue** en **Render Free** (runtime **Docker**) conectado a **Neon Free (PostgreSQL administrado)** mediante tres archivos dedicados:
 
-- [Dockerfile](Dockerfile): construye una imagen basada en `php:8.4-cli`, instala extensiones PHP (`pdo`, `pdo_sqlite`, `mbstring`, `zip`, `gd`, `intl`, `bcmath`), Composer 2 y **Node.js 22 LTS**, ejecuta `composer install --no-dev --optimize-autoloader`, compila los assets con `npm ci && npm run build` y elimina `node_modules` y restos de desarrollo (`public/hot`).
-- [docker/entrypoint.sh](docker/entrypoint.sh): valida el directorio y archivo SQLite (`/var/data/database.sqlite`) sin sobrescribir datos existentes, prepara y verifica permisos sobre `/var/data/public`, asegura el enlace simbólico `public/storage -> /var/data/public`, ejecuta `php artisan migrate --force` e inicia Laravel en el puerto dinámico de Render (`php artisan serve --host=0.0.0.0 --port="${PORT:-10000}"`).
+- [Dockerfile](Dockerfile): construye una imagen basada en `php:8.4-cli`, instala bibliotecas del sistema (`libpq-dev`, `libsqlite3-dev`, etc.), extensiones PHP (`pdo`, `pdo_pgsql`, `pgsql`, `pdo_sqlite`, `mbstring`, `zip`, `gd`, `intl`, `bcmath`), Composer 2 y **Node.js 22 LTS**, ejecuta `composer install --no-dev --optimize-autoloader`, compila los assets con `npm ci && npm run build` y elimina `node_modules` y restos de desarrollo (`public/hot`).
+- [docker/entrypoint.sh](docker/entrypoint.sh): detecta `DB_CONNECTION` automáticamente:
+  - Si es `pgsql`: verifica conectividad con PostgreSQL mediante reintentos limitados (10 intentos con 3 s de espera, configurable con `DB_CONNECT_MAX_RETRIES` y `DB_CONNECT_RETRY_DELAY`) para absorber el *cold start* de Neon Free sin bucles infinitos ni ocultar errores.
+  - Si es `sqlite`: valida el directorio y archivo SQLite sin sobrescribir datos existentes.
+  - Prepara el almacenamiento público (`storage/app/public` por defecto, o `FILESYSTEM_PUBLIC_ROOT` si existe disco persistente), asegura `public/storage`, ejecuta únicamente `php artisan migrate --force` e inicia Laravel en el puerto dinámico de Render (`php artisan serve --host=0.0.0.0 --port="${PORT:-10000}"`).
 - [.dockerignore](.dockerignore): evita incluir `.env`, `vendor`, `node_modules`, `database/database.sqlite`, `docs/` y logs locales en el contexto de construcción.
 
-### Pasos generales en Render
-1. Crear un nuevo **Web Service** en Render conectado al repositorio de GitHub y seleccionar el entorno **Docker**.
-2. Configurar **Health Check Path** en `/up` (endpoint de salud configurado en [bootstrap/app.php](bootstrap/app.php)).
-3. Adjuntar un **Persistent Disk** montado en `/var/data` (ver sección siguiente).
-4. Cargar las variables de entorno de producción en el panel de Render (`APP_ENV=production`, `APP_DEBUG=false`, `APP_KEY`, `APP_URL`, `APP_LOCALE=es`, `APP_TIMEZONE=America/Lima`, `LOG_CHANNEL=stderr`, `DB_CONNECTION=sqlite`, `DB_DATABASE=/var/data/database.sqlite`, `SESSION_SECURE_COOKIE=true` y las variables `MAIL_*` de Brevo; opcionalmente `FILESYSTEM_PUBLIC_ROOT` si deseas personalizar la ruta pública).
-5. Desplegar el servicio y verificar en los logs de Render la verificación de `/var/data/database.sqlite`, la conexión `public/storage -> /var/data/public` y la ejecución de migraciones.
+### Pasos generales en Render Free + Neon Free
+1. Crear un proyecto gratuito en **Neon** y obtener la cadena de conexión PostgreSQL con TLS (`sslmode=require`; se recomienda el endpoint directo para una sola instancia Laravel).
+2. Crear un nuevo **Web Service** en **Render** (plan **Free**) conectado a `HectorReyes20/ferre-crm` (rama `main`) con runtime **Docker**.
+3. Configurar **Health Check Path** en `/up` (endpoint configurado en [bootstrap/app.php](bootstrap/app.php)).
+4. Cargar las variables de entorno de producción en el panel de Render (`APP_NAME`, `APP_ENV=production`, `APP_DEBUG=false`, `APP_KEY`, `APP_URL`, `APP_LOCALE=es`, `APP_FALLBACK_LOCALE=es`, `APP_TIMEZONE=America/Lima`, `LOG_CHANNEL=stderr`, `DB_CONNECTION=pgsql`, `DB_URL` —o `DB_HOST`/`DB_PORT`/`DB_DATABASE`/`DB_USERNAME`/`DB_PASSWORD`/`DB_SSLMODE=require`—, `SESSION_DRIVER=database`, `SESSION_SECURE_COOKIE=true`, `CACHE_STORE=database`, `QUEUE_CONNECTION=database` y las variables `MAIL_*` de Brevo).
+5. Desplegar el servicio y verificar en los logs de Render la conexión a PostgreSQL, la ejecución de las 8 migraciones (`php artisan migrate --force`) y la respuesta HTTP 200 en `/up`.
+
+> **Procedimiento de migraciones en producción:** el contenedor ejecuta automáticamente `php artisan migrate --force` en cada despliegue, aplicando únicamente migraciones pendientes de forma no destructiva. **Nunca** ejecutes `migrate:fresh` ni seeders de demostración sobre la base de datos de producción (`AppServiceProvider` bloquea además los comandos destructivos cuando `APP_ENV=production`).
 
 ---
 
 ## Persistencia de datos en producción
 
-- El sistema de archivos de los contenedores en Render es **efímero**: cualquier archivo fuera de un disco montado se pierde en cada reinicio o redeploy.
-- Para conservar la base de datos SQLite y los archivos públicos en producción es obligatorio adjuntar un **Persistent Disk** en Render *(disponible únicamente en planes de pago, no en el plan Free)*:
-  - **Mount Path:** `/var/data`
-  - **Base de datos SQLite:** `/var/data/database.sqlite`
-  - **Archivos públicos y logotipos de empresa:** `/var/data/public` (enlazado automáticamente mediante `public/storage`)
-  - **Variables requeridas:**
-    ```dotenv
-    DB_CONNECTION=sqlite
-    DB_DATABASE=/var/data/database.sqlite
-    ```
-  - **Variable opcional de almacenamiento público:** `FILESYSTEM_PUBLIC_ROOT` (si no se define, [config/filesystems.php](config/filesystems.php) usa `/var/data/public` automáticamente cuando `APP_ENV=production` y `storage/app/public` en desarrollo local).
-- **Configuración de concurrencia de SQLite ([`config/database.php`](config/database.php)):** utiliza por defecto `journal_mode=WAL`, `busy_timeout=5000` (5000 ms) y `synchronous=NORMAL`. WAL permite que las lecturas convivan con una escritura, mientras que `busy_timeout` establece el tiempo de espera ante bloqueos. Estos parámetros son configurables mediante `DB_JOURNAL_MODE`, `DB_BUSY_TIMEOUT` y `DB_SYNCHRONOUS`.
-- **Instancia única:** SQLite sobre Persistent Disk requiere ejecutar exactamente **1 instancia** del servicio web.
-- **Estado actual:** el repositorio está preparado y validado con Docker localmente, pero no se encuentra desplegado públicamente de forma automática.
+- **Base de datos persistente (Neon PostgreSQL):** todos los datos comerciales (usuarios, clientes, productos, facturas, ítems, sesiones, caché y colas) se almacenan de forma persistente fuera del contenedor en Neon PostgreSQL con cifrado TLS (`sslmode=require`), sobreviviendo a reinicios, suspensiones y redeploys de Render Free.
+- **Almacenamiento efímero de archivos públicos en Render Free:** el sistema de archivos de los contenedores en Render Free es **efímero** (no incluye Persistent Disk). Por ello, los logotipos subidos desde `/settings/company` se guardan en `storage/app/public` (enlazado vía `public/storage`) y **se perderán** cuando Render suspenda o redespliegue el contenedor; la aplicación mostrará automáticamente el respaldo con las iniciales de la empresa.
+- **Opción con Persistent Disk o almacenamiento de objetos:** si posteriormente se migra a un plan con Persistent Disk montado en `/var/data`, basta definir `FILESYSTEM_PUBLIC_ROOT=/var/data/public` (para persistir archivos públicos) o integrar un disco externo compatible con S3 (Cloudflare R2 / AWS S3 / Cloudinary).
+- **Configuración de concurrencia de SQLite ([`config/database.php`](config/database.php)):** para uso local o despliegues con SQLite, utiliza por defecto `journal_mode=WAL`, `busy_timeout=5000` (5000 ms) y `synchronous=NORMAL`. WAL permite que las lecturas convivan con una escritura, mientras que `busy_timeout` establece el tiempo de espera ante bloqueos. Estos parámetros son configurables mediante `DB_JOURNAL_MODE`, `DB_BUSY_TIMEOUT` y `DB_SYNCHRONOUS`.
+- **Estado actual:** el repositorio está preparado y validado localmente en Docker tanto con PostgreSQL 16 como con SQLite, pero no se encuentra desplegado públicamente de forma automática.
 
 ---
 
 ## Limitaciones conocidas
 
-1. **Concurrencia y escalado de SQLite:** SQLite es adecuado para una ferretería con una sola instancia web; escenarios con alta concurrencia de escritura o múltiples réplicas horizontales requerirán migrar a PostgreSQL o MySQL.
-2. **Dependencia del Persistent Disk en Render:** sin un Persistent Disk (plan de pago en Render) montado en `/var/data`, tanto la base de datos SQLite como los logotipos en `/var/data/public` se perderían al redesplegar el contenedor.
+1. **Almacenamiento efímero de logotipos en Render Free:** sin Persistent Disk ni almacenamiento de objetos externo (S3/R2), los logotipos cargados en `/settings/company` desaparecen al reiniciarse o suspenderse el contenedor en el plan gratuito de Render.
+2. **Cold start y límites de niveles gratuitos (Render Free + Neon Free):** Render Free suspende el servicio tras inactividad y Neon Free auto-suspende el compute tras ~5 minutos sin consultas; la primera petición después de un periodo inactivo puede tardar varios segundos en responder mientras ambos servicios despiertan.
 3. **Extensión PHP `intl` para importe en letras en PDF:** la conversión del total a texto en español (`NumberFormatter`) se muestra automáticamente cuando `ext-intl` está instalada (incluida en el `Dockerfile` de producción) y se omite sin error cuando no está disponible en entornos locales.
 4. **Numeración total de páginas en DomPDF:** el pie del PDF muestra `Página N` usando CSS `counter(page)` sin habilitar scripts embebidos (`isPhpEnabled`), por lo que no muestra el total (`de M`) por seguridad.
 5. **Autenticación de dos factores (2FA) y verificación de email:** desactivadas intencionalmente en [config/fortify.php](config/fortify.php).

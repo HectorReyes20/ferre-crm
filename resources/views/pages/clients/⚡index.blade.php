@@ -136,8 +136,8 @@ new #[Title('Clientes')] class extends Component
             ->when($search !== '', function (Builder $query) use ($search): void {
                 $query->where(function (Builder $subQuery) use ($search): void {
                     $subQuery
-                        ->where('name', 'like', "%{$search}%")
-                        ->orWhere('email', 'like', "%{$search}%");
+                        ->whereLike('name', "%{$search}%", caseSensitive: false)
+                        ->orWhereLike('email', "%{$search}%", caseSensitive: false);
                 });
             })
             ->orderBy('name')

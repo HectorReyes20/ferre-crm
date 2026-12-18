@@ -40,7 +40,7 @@ return [
 
         'public' => [
             'driver' => 'local',
-            'root' => env('FILESYSTEM_PUBLIC_ROOT', env('APP_ENV') === 'production' ? '/var/data/public' : storage_path('app/public')),
+            'root' => env('FILESYSTEM_PUBLIC_ROOT', storage_path('app/public')),
             'url' => rtrim((string) env('APP_URL', 'http://localhost'), '/').'/storage',
             'visibility' => 'public',
             'throw' => false,
@@ -74,7 +74,7 @@ return [
     */
 
     'links' => [
-        public_path('storage') => env('FILESYSTEM_PUBLIC_ROOT', env('APP_ENV') === 'production' ? '/var/data/public' : storage_path('app/public')),
+        public_path('storage') => env('FILESYSTEM_PUBLIC_ROOT', storage_path('app/public')),
     ],
 
 ];

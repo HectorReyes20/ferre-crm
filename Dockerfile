@@ -5,7 +5,7 @@ ENV DEBIAN_FRONTEND=noninteractive
 ENV COMPOSER_ALLOW_SUPERUSER=1
 ENV PORT=10000
 
-# 1. Dependencias del sistema requeridas por extensiones PHP, DomPDF, SQLite y Node.js 22
+# 1. Dependencias del sistema requeridas por extensiones PHP, DomPDF, SQLite, PostgreSQL y Node.js 22
 RUN apt-get update && apt-get install -y --no-install-recommends \
     ca-certificates \
     curl \
@@ -16,6 +16,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     libjpeg62-turbo-dev \
     libonig-dev \
     libpng-dev \
+    libpq-dev \
     libsqlite3-dev \
     libwebp-dev \
     libzip-dev \
@@ -23,11 +24,13 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     unzip \
     && rm -rf /var/lib/apt/lists/*
 
-# 2. Habilitar extensiones PHP requeridas por Laravel 13, DomPDF (gd/mbstring), intl y SQLite
+# 2. Habilitar extensiones PHP requeridas por Laravel 13, DomPDF (gd/mbstring), intl, SQLite y PostgreSQL
 RUN docker-php-ext-configure gd --with-freetype --with-jpeg --with-webp \
     && docker-php-ext-install -j"$(nproc)" \
         pdo \
         pdo_sqlite \
+        pdo_pgsql \
+        pgsql \
         mbstring \
         zip \
         gd \
@@ -50,7 +53,7 @@ COPY . .
 # Asegurar que no queden restos de desarrollo (Vite HMR o SQLite local) dentro de la imagen
 RUN rm -f public/hot public/fonts-manifest.dev.json database/database.sqlite
 
-# 6. Preparar directorios de Laravel y punto de montaje antes de composer package:discover
+# 6. Preparar directorios de Laravel antes de composer package:discover
 RUN mkdir -p \
         storage/app/public \
         storage/framework/cache/data \
@@ -59,8 +62,7 @@ RUN mkdir -p \
         storage/framework/views \
         storage/logs \
         bootstrap/cache \
-        /var/data \
-    && chmod -R 775 storage bootstrap/cache /var/data
+    && chmod -R 775 storage bootstrap/cache
 
 # 7. Instalar dependencias PHP de producción (antes de Vite para que Tailwind escanee Flux/Laravel stubs)
 RUN composer install --no-dev --optimize-autoloader --no-interaction --prefer-dist

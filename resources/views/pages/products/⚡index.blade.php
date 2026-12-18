@@ -154,8 +154,8 @@ new #[Title('Inventario de Productos')] class extends Component
             ->when($search !== '', function (Builder $query) use ($search): void {
                 $query->where(function (Builder $subQuery) use ($search): void {
                     $subQuery
-                        ->where('name', 'like', "%{$search}%")
-                        ->orWhere('sku', 'like', "%{$search}%");
+                        ->whereLike('name', "%{$search}%", caseSensitive: false)
+                        ->orWhereLike('sku', "%{$search}%", caseSensitive: false);
                 });
             })
             ->when($this->lowStockOnly, function (Builder $query): void {
